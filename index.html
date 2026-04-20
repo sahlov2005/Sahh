@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance PWA</title>
+<link rel="manifest" href="manifest.json">
+<style>
+body { font-family: Arial; margin:10px; background:#eef2f7; }
+h1 { text-align:center; font-size:20px; }
+table { width:100%; border-collapse:collapse; background:white; }
+th, td { border:1px solid #ddd; padding:8px; text-align:center; font-size:12px; }
+th { background:#2c7be5; color:white; }
+button { padding:5px; margin:2px; font-size:12px; }
+.summary { margin-top:15px; padding:10px; background:white; }
+</style>
+</head>
+<body>
+
+<h1>Attendance App</h1>
+
+<table>
+<thead>
+<tr>
+<th>Subject</th>
+<th>A</th>
+<th>T</th>
+<th>%</th>
+<th>✔</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+
+<div class="summary">
+<h3 id="overall"></h3>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("attendanceData")) || {
+  "Medicine":{attended:0,total:0},
+  "Surgery":{attended:0,total:0},
+  "Pediatrics":{attended:0,total:0}
+};
+
+function save(){
+  localStorage.setItem("attendanceData", JSON.stringify(data));
+}
+
+function render(){
+  let tbody=document.getElementById("tableBody");
+  tbody.innerHTML="";
+
+  let totalAtt=0,totalCls=0;
+
+  for(let sub in data){
+    let att=data[sub].attended;
+    let tot=data[sub].total;
+    let percent=tot===0?0:((att/tot)*100).toFixed(1);
+
+    totalAtt+=att;
+    totalCls+=tot;
+
+    tbody.innerHTML+=`
+    <tr>
+      <td>${sub}</td>
+      <td>${att}</td>
+      <td>${tot}</td>
+      <td>${percent}%</td>
+      <td>
+        <button onclick="mark('${sub}',true)">P</button>
+        <button onclick="mark('${sub}',false)">A</button>
+      </td>
+    </tr>`;
+  }
+
+  let overall=totalCls===0?0:((totalAtt/totalCls)*100).toFixed(1);
+  document.getElementById("overall").innerText=`Overall: ${overall}%`;
+}
+
+function mark(subject,present){
+  data[subject].total++;
+  if(present) data[subject].attended++;
+  save(); render();
+}
+
+render();
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+
+</body>
+</html>
+
+<!-- manifest.json -->
+{
+  "name": "Attendance Tracker",
+  "short_name": "Attendance",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2c7be5",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
+
+<!-- sw.js -->
+self.addEventListener('install', e => {
+  e.waitUntil(
+    caches.open('attendance-app').then(cache => {
+      return cache.addAll(['index.html']);
+    })
+  );
+});
+
+self.addEventListener('fetch', e => {
+  e.respondWith(
+    caches.match(e.request).then(response => response || fetch(e.request))
+  );
+});
